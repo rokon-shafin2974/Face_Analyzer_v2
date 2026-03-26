@@ -1,0 +1,14 @@
+# Security: Ignore environment variables (API keys)
+.env
+
+# Ignore Python virtual environment files
+venv/
+__pycache__/
+
+# Ignore local database files
+*.db
+*.sqlite3
+
+# Ignore user uploaded images
+public/uploads/*
+!public/uploads/.gitkeep

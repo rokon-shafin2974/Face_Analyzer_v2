@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Analyzer</title>
+    <style>
+        :root { --primary: #8b5cf6; --bg-glass: rgba(20, 20, 22, 0.75); }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box;
+            background-color: #0d0d0d; color: #ffffff; transition: background 0.8s ease;
+        }
+        
+        /* Fixed Absolute Nav Buttons */
+        .nav-btn {
+            position: fixed; top: 20px; padding: 10px 18px; border-radius: 10px; font-weight: 600;
+            font-size: 0.9rem; cursor: pointer; color: white; text-decoration: none; border: none;
+            backdrop-filter: blur(10px); transition: all 0.2s ease; border: 1px solid rgba(255,255,255,0.1); z-index: 1000;
+        }
+        .nav-btn:hover { transform: translateY(-2px); }
+        .btn-logout { left: 20px; background: rgba(239, 68, 68, 0.2); color: #f87171; }
+        .btn-logout:hover { background: rgba(239, 68, 68, 0.4); }
+        .btn-admin { right: 20px; background: rgba(59, 130, 246, 0.2); color: #60a5fa; display: none; }
+        .btn-admin:hover { background: rgba(59, 130, 246, 0.4); }
+
+        .container {
+            background: var(--bg-glass); backdrop-filter: blur(20px);
+            padding: 40px 35px; border-radius: 24px; width: 100%; max-width: 480px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        h2 { text-align: center; margin: 0 0 15px 0; font-size: 2rem; letter-spacing: -0.5px; }
+        
+        .badge {
+            display: flex; justify-content: center; align-items: center; gap: 8px;
+            width: fit-content; margin: 0 auto 35px auto; padding: 6px 16px; 
+            border-radius: 30px; font-size: 0.85rem; font-weight: 600;
+        }
+        .badge-ai { background: rgba(139, 92, 246, 0.15); color: #c084fc; border: 1px solid rgba(139, 92, 246, 0.3); }
+        .badge-manual { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+
+        .form-group { margin-bottom: 24px; }
+        label { display: block; margin-bottom: 8px; font-weight: 500; font-size: 0.9rem; color: #cbd5e1;}
+        input[type="text"], input[type="number"] {
+            width: 100%; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.3); color: white; box-sizing: border-box; font-size: 1rem; transition: all 0.3s;
+        }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+
+        .btn-main {
+            width: 100%; padding: 16px; border: none; border-radius: 12px;
+            background: linear-gradient(135deg, var(--primary) 0%, #6d28d9 100%);
+            color: white; font-weight: 600; font-size: 1.05rem; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-main:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -10px var(--primary); }
+        .btn-main:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .upload-dropzone {
+            border: 2px dashed rgba(139, 92, 246, 0.5); border-radius: 16px; padding: 40px 20px;
+            text-align: center; background: rgba(139, 92, 246, 0.05); cursor: pointer;
+            transition: all 0.3s ease; display: block;
+        }
+        .upload-dropzone:hover { background: rgba(139, 92, 246, 0.1); border-color: var(--primary); }
+        .upload-dropzone input[type="file"] { display: none; }
+        .file-count-badge { background: var(--primary); color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; margin-top: 15px; display: inline-block; }
+
+        #manual-rating-wizard { display: none; background: rgba(0,0,0,0.4); padding: 25px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); text-align: center; margin-bottom: 20px; }
+        #current-rating-image { max-width: 100%; max-height: 280px; border-radius: 12px; margin-bottom: 20px; object-fit: contain; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        
+        .live-average-box { margin-top: 20px; padding: 12px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; color: #fbbf24; font-weight: bold; font-size: 1.05rem; display: none; }
+
+        #statusMessage { margin-top: 20px; text-align: center; font-weight: 500; font-size: 0.95rem; padding: 12px; border-radius: 10px; display: none; }
+        .error-msg { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .success-msg { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .warning-msg { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.3); }
+    </style>
+</head>
+<body>
+
+<button id="logoutBtn" class="nav-btn btn-logout">⬅ Logout</button>
+<a href="/admin.html" id="adminPanelBtn" class="nav-btn btn-admin">⚙️ Admin Dashboard</a>
+
+<div class="container">
+    <h2>Face Analyzer</h2>
+    <div id="modeBadge" class="badge">Loading Mode...</div>
+
+    <form id="ratingForm">
+        <div class="form-group">
+            <label>Subject Name</label>
+            <input type="text" id="subjectName" required placeholder="Enter the subject's full name">
+        </div>
+
+        <div class="form-group">
+            <label>Upload Photos</label>
+            <label class="upload-dropzone" for="imageInput">
+                <div style="font-size: 36px; margin-bottom: 15px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));">📸</div>
+                <span style="font-weight: 600; display: block; color: #fff;">Click to browse files</span>
+                <span style="font-size: 13px; color: #94a3b8; display: block; margin-top: 8px;">Select up to 10 images at once</span>
+                <input type="file" id="imageInput" multiple accept="image/*" required>
+                <div id="fileCount" class="file-count-badge" style="display: none;">0 files selected</div>
+            </label>
+        </div>
+
+        <div id="manual-rating-wizard">
+            <h4 style="margin-top: 0; color: #e2e8f0; font-weight: 500;">Rating Image <span id="currentImageNum">1</span> of <span id="totalImageNum">X</span></h4>
+            <img id="current-rating-image" src="" alt="Preview">
+            <div class="form-group" style="text-align: left;">
+                <label>Manual Score (1.0 to 10.0)</label>
+                <input type="number" id="currentManualScore" step="0.1" min="1" max="10" placeholder="e.g. 8.5">
+            </div>
+            <button type="button" id="nextImageBtn" class="btn-main" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">Save & Next Image</button>
+            <div id="liveAverageDisplay" class="live-average-box">Current Running Average: <span id="liveAvgValue">0.00</span></div>
+        </div>
+
+        <button type="submit" id="mainSubmitBtn" class="btn-main">Start Analysis</button>
+    </form>
+    
+    <div id="statusMessage"></div>
+</div>
+
+<script>
+    let isManualMode = false;
+    let selectedFiles = [];
+    let manualRatingsArray = [];
+    let currentRatingIndex = 0;
+
+    async function initializePage() {
+        try {
+            const bgRes = await fetch('/api/settings/background');
+            const bgData = await bgRes.json();
+            if (bgData.bg_url) {
+                document.body.style.background = `linear-gradient(rgba(15, 23, 42, 0.85), rgba(0, 0, 0, 0.9)), url('${bgData.bg_url}') no-repeat center center fixed`;
+                document.body.style.backgroundSize = 'cover';
+            }
+
+            const res = await fetch('/api/settings/mode');
+            if (res.status === 401) { window.location.href = '/login.html'; return; }
+            const data = await res.json();
+            isManualMode = (data.mode === 'manual');
+            
+            if (data.role === 'admin') document.getElementById('adminPanelBtn').style.display = 'block';
+
+            const badge = document.getElementById('modeBadge');
+            if (isManualMode) {
+                badge.className = 'badge badge-manual'; badge.innerHTML = '✍️ Manual Rating Active';
+            } else {
+                badge.className = 'badge badge-ai'; badge.innerHTML = '🤖 AI Automated Rating Active';
+            }
+        } catch (e) { console.error("Initialization failed", e); }
+    }
+    initializePage();
+
+    document.getElementById('logoutBtn').addEventListener('click', async function() {
+        await fetch('/api/logout', { method: 'POST' }); window.location.href = '/login.html';
+    });
+
+    document.getElementById('imageInput').addEventListener('change', function(e) {
+        selectedFiles = Array.from(e.target.files);
+        const countBadge = document.getElementById('fileCount');
+        if(selectedFiles.length > 0) {
+            countBadge.style.display = 'inline-block'; countBadge.innerText = `${selectedFiles.length} file(s) ready for upload`;
+        } else { countBadge.style.display = 'none'; }
+    });
+
+    document.getElementById('ratingForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        if (document.getElementById('manual-rating-wizard').style.display === 'block') return;
+        if (selectedFiles.length === 0) { showStatus("Please select images first.", "error-msg"); return; }
+
+        if (isManualMode) {
+            document.getElementById('mainSubmitBtn').style.display = 'none';
+            document.querySelector('.upload-dropzone').style.display = 'none';
+            document.getElementById('manual-rating-wizard').style.display = 'block';
+            document.getElementById('liveAverageDisplay').style.display = 'none';
+            currentRatingIndex = 0;
+            showNextImageToRate();
+        } else { submitDataToServer(); }
+    });
+
+    function showNextImageToRate() {
+        if (currentRatingIndex >= selectedFiles.length) { submitDataToServer(); return; }
+        const file = selectedFiles[currentRatingIndex];
+        document.getElementById('currentImageNum').innerText = currentRatingIndex + 1;
+        document.getElementById('totalImageNum').innerText = selectedFiles.length;
+        const scoreInput = document.getElementById('currentManualScore');
+        scoreInput.value = '';
+        document.getElementById('current-rating-image').src = URL.createObjectURL(file);
+        if (currentRatingIndex === selectedFiles.length - 1) document.getElementById('nextImageBtn').innerText = "Save & Finalize Batch";
+        setTimeout(() => scoreInput.focus(), 100);
+    }
+
+    document.getElementById('currentManualScore').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('nextImageBtn').click(); }
+    });
+
+    document.getElementById('nextImageBtn').addEventListener('click', function() {
+        const score = parseFloat(document.getElementById('currentManualScore').value);
+        if (isNaN(score) || score < 1 || score > 10) { alert("Please enter a valid rating between 1 and 10."); return; }
+        
+        // Save score and update live average
+        manualRatingsArray.push(score);
+        const liveAvg = (manualRatingsArray.reduce((a, b) => a + b, 0) / manualRatingsArray.length).toFixed(2);
+        document.getElementById('liveAvgValue').innerText = liveAvg;
+        document.getElementById('liveAverageDisplay').style.display = 'block';
+
+        currentRatingIndex++;
+        showNextImageToRate();
+    });
+
+    async function submitDataToServer() {
+        const formData = new FormData();
+        formData.append('name', document.getElementById('subjectName').value);
+        selectedFiles.forEach(file => formData.append('images', file));
+        manualRatingsArray.forEach(rating => formData.append('ratings', rating));
+
+        document.getElementById('manual-rating-wizard').style.display = 'none';
+        document.getElementById('mainSubmitBtn').style.display = 'block';
+        document.getElementById('mainSubmitBtn').disabled = true; document.getElementById('mainSubmitBtn').innerText = 'Uploading & Processing...';
+        showStatus("Processing batch. Please wait...", "warning-msg");
+
+        try {
+            const response = await fetch('/api/rate', { method: 'POST', body: formData });
+            const result = await response.json();
+            if (response.ok) {
+                showStatus(`✅ Success! Analyzed and saved ${result.processed.length} images.`, "success-msg");
+                document.getElementById('ratingForm').reset();
+                selectedFiles = []; manualRatingsArray = [];
+                document.getElementById('fileCount').style.display = 'none';
+                document.querySelector('.upload-dropzone').style.display = 'block';
+            } else { showStatus(`❌ Error: ${result.error}`, "error-msg"); }
+        } catch (err) { showStatus("❌ Network error occurred.", "error-msg"); }
+        finally { document.getElementById('mainSubmitBtn').disabled = false; document.getElementById('mainSubmitBtn').innerText = 'Start Analysis'; }
+    }
+
+    function showStatus(text, className) {
+        const msgBox = document.getElementById('statusMessage');
+        msgBox.innerText = text; msgBox.className = className; msgBox.style.display = 'block';
+    }
+</script>
+</body>
+</html>

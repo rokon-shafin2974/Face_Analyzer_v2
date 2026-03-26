@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Face Analyzer</title>
+    <style>
+        :root { --primary: #8b5cf6; --bg-glass: rgba(20, 20, 22, 0.75); }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            margin: 0; min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            background: linear-gradient(135deg, #0f172a 0%, #000000 100%);
+            color: white; transition: background 0.8s ease;
+        }
+        
+        .login-card {
+            background: var(--bg-glass); backdrop-filter: blur(16px);
+            border-radius: 20px; width: 100%; max-width: 400px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.08); text-align: center;
+            overflow: hidden; /* Important for slider */
+        }
+
+        /* The Custom Slider Toggle UI */
+        .toggle-wrapper {
+            display: flex; position: relative; margin: 30px 40px 10px; 
+            background: rgba(0,0,0,0.3); border-radius: 12px; overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .toggle-btn {
+            flex: 1; padding: 12px; border: none; background: transparent; 
+            color: #94a3b8; font-weight: 600; cursor: pointer; position: relative; 
+            z-index: 2; transition: color 0.3s; font-size: 0.95rem;
+        }
+        .toggle-btn.active { color: white; }
+        .toggle-slider {
+            position: absolute; top: 0; left: 0; width: 50%; height: 100%; 
+            background: linear-gradient(135deg, var(--primary) 0%, #6d28d9 100%); 
+            z-index: 1; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease; 
+            border-radius: 12px;
+        }
+        .admin-mode-active .toggle-slider { 
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); 
+            transform: translateX(100%); 
+        }
+
+        /* Sliding Track container */
+        .slider-track {
+            display: flex; width: 200%; 
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .admin-mode-active .slider-track { transform: translateX(-50%); }
+
+        .form-pane { width: 50%; padding: 20px 40px 40px 40px; box-sizing: border-box; }
+        .form-pane h2 { margin: 0 0 10px 0; font-size: 1.8rem; font-weight: 700; transition: color 0.3s;}
+        .form-pane p { color: #94a3b8; margin-bottom: 30px; font-size: 0.95rem; }
+        
+        /* Admin specific colors */
+        .admin-pane h2 { color: #3b82f6; }
+        .admin-pane .btn { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
+        .admin-pane .btn:hover { box-shadow: 0 10px 20px -10px #3b82f6; }
+        .admin-pane .input-group input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
+
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 8px; font-weight: 500; }
+        .input-group input {
+            width: 100%; padding: 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.3); color: white; font-size: 1rem;
+            box-sizing: border-box; transition: all 0.3s;
+        }
+        .input-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+        
+        .btn {
+            width: 100%; padding: 14px; border: none; border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary) 0%, #6d28d9 100%);
+            color: white; font-weight: 600; font-size: 1.05rem; cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s, background 0.3s;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -10px var(--primary); }
+        
+        .errorMsg { 
+            color: #ef4444; font-size: 0.9rem; margin-top: 15px; display: none; 
+            background: rgba(239, 68, 68, 0.15); padding: 10px; border-radius: 8px; 
+            border: 1px solid rgba(239,68,68,0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-card" id="loginContainer">
+    
+    <div class="toggle-wrapper">
+        <button class="toggle-btn active" id="btnTabUser" onclick="switchMode('user')">User</button>
+        <button class="toggle-btn" id="btnTabAdmin" onclick="switchMode('admin')">Admin</button>
+        <div class="toggle-slider"></div>
+    </div>
+
+    <div class="slider-track">
+        
+        <div class="form-pane">
+            <h2>User Login</h2>
+            <p>Sign in to access the Face Analyzer</p>
+            <form onsubmit="handleLogin(event, 'user')">
+                <div class="input-group">
+                    <label>Username</label>
+                    <input type="text" id="user_username" required placeholder="Enter your username">
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="user_password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn" id="userSubmitBtn">Sign In</button>
+                <div id="userErrorMsg" class="errorMsg"></div>
+            </form>
+        </div>
+
+        <div class="form-pane admin-pane">
+            <h2>Admin Access</h2>
+            <p>Enter administrator credentials</p>
+            <form onsubmit="handleLogin(event, 'admin')">
+                <div class="input-group">
+                    <label>Admin Username</label>
+                    <input type="text" id="admin_username" required placeholder="Enter admin username">
+                </div>
+                <div class="input-group">
+                    <label>Admin Password</label>
+                    <input type="password" id="admin_password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn" id="adminSubmitBtn">Sign In as Admin</button>
+                <div id="adminErrorMsg" class="errorMsg"></div>
+            </form>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let currentMode = 'user'; // Tracks active mode
+
+    // Load Background Dynamic Image
+    async function loadBackground() {
+        try {
+            const bgRes = await fetch('/api/settings/background');
+            const bgData = await bgRes.json();
+            if (bgData.bg_url) {
+                document.body.style.background = `linear-gradient(rgba(15, 23, 42, 0.85), rgba(0, 0, 0, 0.95)), url('${bgData.bg_url}') no-repeat center center fixed`;
+                document.body.style.backgroundSize = 'cover';
+            }
+        } catch(e) { console.error("Could not load wallpaper"); }
+    }
+    loadBackground();
+
+    // Toggle Slider Logic
+    function switchMode(mode) {
+        currentMode = mode;
+        const container = document.getElementById('loginContainer');
+        const btnUser = document.getElementById('btnTabUser');
+        const btnAdmin = document.getElementById('btnTabAdmin');
+
+        // Reset errors
+        document.getElementById('userErrorMsg').style.display = 'none';
+        document.getElementById('adminErrorMsg').style.display = 'none';
+
+        if (mode === 'admin') {
+            container.classList.add('admin-mode-active');
+            btnAdmin.classList.add('active');
+            btnUser.classList.remove('active');
+        } else {
+            container.classList.remove('admin-mode-active');
+            btnUser.classList.add('active');
+            btnAdmin.classList.remove('active');
+        }
+    }
+
+    // Universal Form Submit Handler
+    async function handleLogin(e, roleType) {
+        e.preventDefault();
+        const btn = document.getElementById(roleType === 'user' ? 'userSubmitBtn' : 'adminSubmitBtn');
+        const err = document.getElementById(roleType === 'user' ? 'userErrorMsg' : 'adminErrorMsg');
+        const usernameInput = document.getElementById(roleType === 'user' ? 'user_username' : 'admin_username').value;
+        const passwordInput = document.getElementById(roleType === 'user' ? 'user_password' : 'admin_password').value;
+        
+        const originalBtnText = btn.innerText;
+        btn.innerText = "Authenticating...";
+        btn.disabled = true;
+        err.style.display = 'none';
+
+        const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: usernameInput,
+                password: passwordInput
+            })
+        });
+
+        const data = await res.json();
+        if (res.ok) { 
+            // Strict Admin Validation: Prevent non-admins from logging in through the admin portal
+            if (roleType === 'admin' && data.role !== 'admin') {
+                await fetch('/api/logout', { method: 'POST' }); // Instantly logout if bypassed
+                err.innerText = "Access Denied: You are not an Admin.";
+                err.style.display = 'block';
+                btn.innerText = originalBtnText; btn.disabled = false;
+                return;
+            }
+            window.location.href = '/index.html'; 
+        } else {
+            err.innerText = data.error; err.style.display = 'block';
+            btn.innerText = originalBtnText; btn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>
